@@ -47,11 +47,11 @@ struct RestTimerMinimizedBar: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(isDone ? "Rest complete" : "Resting")
-                        .font(.subheadline.weight(.semibold))
+                        .font(BaneFont.heading(15, weight: .semibold))
                         .foregroundStyle(isDone ? palette.accent : palette.text)
                     if let name = controller.exerciseName {
                         Text(name)
-                            .font(.caption)
+                            .font(BaneFont.body(12))
                             .foregroundStyle(palette.text3)
                             .lineLimit(1)
                     }
@@ -60,7 +60,7 @@ struct RestTimerMinimizedBar: View {
                 Spacer(minLength: 8)
 
                 Image(systemName: "chevron.up")
-                    .font(.caption.weight(.semibold))
+                    .font(BaneFont.heading(12, weight: .semibold))
                     .foregroundStyle(palette.text3)
             }
             .padding(.horizontal, 16)

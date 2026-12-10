@@ -117,7 +117,7 @@ private struct BadgeTile: View {
                 }
 
                 Image(systemName: achievement.systemImage)
-                    .font(.title2)
+                    .font(BaneFont.body(22))
                     .foregroundStyle(achievement.isEarned ? palette.accent : palette.text3)
             }
 

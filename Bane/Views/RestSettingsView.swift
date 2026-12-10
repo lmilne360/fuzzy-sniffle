@@ -39,6 +39,7 @@ struct RestSettingsView: View {
     private var autoStart = true
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.banePalette) private var palette
 
     var body: some View {
         NavigationStack {
@@ -77,6 +78,8 @@ struct RestSettingsView: View {
                     Text("Used for warm-up sets without their own rest override.")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(palette.bg)
             .navigationTitle("Rest Timer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

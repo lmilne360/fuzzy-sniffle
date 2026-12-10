@@ -10,6 +10,7 @@ import SwiftUI
 /// the sheet appears so the export always reflects current data.
 struct DataExportView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.banePalette) private var palette
 
     @Query private var workouts: [Workout]
     @Query private var exercises: [Exercise]
@@ -34,12 +35,12 @@ struct DataExportView: View {
                 Section {
                     if let exportError {
                         Label(exportError, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(palette.danger)
                     } else if exportURLs.isEmpty {
                         HStack {
                             ProgressView()
                             Text("Preparing export…")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(palette.text2)
                         }
                     } else {
                         ShareLink(items: exportURLs) {
@@ -50,6 +51,8 @@ struct DataExportView: View {
                     Text("Exports your complete workout history and personal records as CSV files you can save or share.")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(palette.bg)
             .navigationTitle("Export Data")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -12,6 +12,7 @@ struct PlateCalculatorView: View {
     let initialTarget: Double
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.banePalette) private var palette
 
     @State private var target: Double
     @State private var isEditingPlates = false
@@ -47,6 +48,8 @@ struct PlateCalculatorView: View {
                 breakdownSection
                 platesSection
             }
+            .scrollContentBackground(.hidden)
+            .background(palette.bg)
             .navigationTitle("Plate Calculator")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -67,7 +70,7 @@ struct PlateCalculatorView: View {
             HStack {
                 TextField("0", value: $target.weightDisplay(in: weightUnit), format: .number)
                     .keyboardType(.decimalPad)
-                    .font(.title2.monospacedDigit())
+                    .font(BaneFont.mono(22).monospacedDigit())
                 Stepper(
                     "Target weight",
                     value: $target,
@@ -99,12 +102,12 @@ struct PlateCalculatorView: View {
                     "Target is below the \(WeightFormat.weight(barWeight, in: weightUnit)) bar.",
                     systemImage: "exclamationmark.triangle"
                 )
-                .foregroundStyle(.secondary)
-                .font(.callout)
+                .foregroundStyle(palette.text2)
+                .font(BaneFont.body())
             } else if loadout.perSide.isEmpty {
                 Text("Just the bar — no plates needed.")
-                    .foregroundStyle(.secondary)
-                    .font(.callout)
+                    .foregroundStyle(palette.text2)
+                    .font(BaneFont.body())
             } else {
                 PlateStackView(placements: loadout.perSide, unit: weightUnit)
                     .padding(.vertical, 4)
@@ -112,14 +115,15 @@ struct PlateCalculatorView: View {
                 ForEach(loadout.perSide) { placement in
                     HStack {
                         Text("\(placement.count) ×")
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
+                            .font(BaneFont.mono(15).monospacedDigit())
+                            .foregroundStyle(palette.text2)
                         Text(WeightFormat.value(placement.plate, in: weightUnit))
-                            .fontWeight(.medium)
+                            .font(BaneFont.mono(15))
+                            .foregroundStyle(palette.text)
                         Spacer()
                         Text("\(WeightFormat.weight(placement.plate * Double(placement.count), in: weightUnit)) / side")
-                            .foregroundStyle(.secondary)
-                            .font(.callout.monospacedDigit())
+                            .foregroundStyle(palette.text2)
+                            .font(BaneFont.mono(14).monospacedDigit())
                     }
                 }
             }
@@ -130,8 +134,8 @@ struct PlateCalculatorView: View {
                         + "(\(WeightFormat.weight(loadout.remainder, in: weightUnit)) short).",
                     systemImage: "info.circle"
                 )
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(BaneFont.body(12))
+                .foregroundStyle(palette.text2)
             }
         }
     }
@@ -143,10 +147,11 @@ struct PlateCalculatorView: View {
             } label: {
                 HStack {
                     Label("Available plates", systemImage: "slider.horizontal.3")
+                        .foregroundStyle(palette.text)
                     Spacer()
                     Text(plates.map { WeightFormat.value($0, in: weightUnit) }.joined(separator: ", "))
-                        .foregroundStyle(.secondary)
-                        .font(.caption)
+                        .foregroundStyle(palette.text2)
+                        .font(BaneFont.mono(12))
                         .lineLimit(1)
                 }
             }
@@ -169,6 +174,8 @@ private struct PlateStackView: View {
     /// Unit for the plate labels; the stored denominations remain pounds.
     let unit: WeightUnit
 
+    @Environment(\.banePalette) private var palette
+
     private var heaviest: Double {
         placements.map(\.plate).max() ?? 1
     }
@@ -177,7 +184,7 @@ private struct PlateStackView: View {
         HStack(alignment: .center, spacing: 3) {
             // The bar sleeve.
             Capsule()
-                .fill(Color.secondary.opacity(0.4))
+                .fill(palette.lineStrong)
                 .frame(width: 16, height: 6)
 
             ForEach(placements) { placement in
@@ -194,12 +201,12 @@ private struct PlateStackView: View {
     private func plate(_ weight: Double) -> some View {
         let scale = 0.45 + 0.55 * (weight / heaviest)
         return RoundedRectangle(cornerRadius: 3)
-            .fill(Color.accentColor.gradient)
+            .fill(palette.accent.gradient)
             .frame(width: 14, height: 54 * scale)
             .overlay(
                 Text(WeightFormat.value(weight, in: unit))
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(.white)
+                    .font(BaneFont.mono(8, weight: .bold))
+                    .foregroundStyle(palette.onAccent)
                     .rotationEffect(.degrees(-90))
                     .fixedSize()
             )
@@ -220,6 +227,7 @@ private struct AvailablePlatesEditor: View {
     @Binding var availablePlatesRaw: String
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.banePalette) private var palette
 
     /// Unit for the plate labels; the stored denominations remain pounds.
     @AppStorage(WeightPreferences.unitKey) private var weightUnit = WeightPreferences.fallback
@@ -238,11 +246,11 @@ private struct AvailablePlatesEditor: View {
                         } label: {
                             HStack {
                                 Text(WeightFormat.weight(plate, in: weightUnit))
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(palette.text)
                                 Spacer()
                                 if selected.contains(plate) {
                                     Image(systemName: "checkmark")
-                                        .foregroundStyle(Color.accentColor)
+                                        .foregroundStyle(palette.accent)
                                 }
                             }
                         }
@@ -251,6 +259,8 @@ private struct AvailablePlatesEditor: View {
                     Text("Plates you have on hand. The calculator only loads these.")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(palette.bg)
             .navigationTitle("Available Plates")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

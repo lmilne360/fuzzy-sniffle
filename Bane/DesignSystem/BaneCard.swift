@@ -42,9 +42,9 @@ struct BaneCard<Content: View>: View {
                 .padding(18)
         }
         .background(outline ? Color.clear : (raised ? palette.surface2 : palette.surface))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: BaneRadius.r3, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: BaneRadius.r3, style: .continuous)
                 .strokeBorder(palette.line, lineWidth: 1)
         )
     }

@@ -158,11 +158,11 @@ struct SettingsView: View {
     private func settingsRow(_ title: String, systemImage: String) -> some View {
         HStack {
             Label(title, systemImage: systemImage)
-                .foregroundStyle(.primary)
+                .foregroundStyle(palette.text)
             Spacer()
             Image(systemName: "chevron.forward")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
+                .font(BaneFont.heading(13, weight: .semibold))
+                .foregroundStyle(palette.text3)
         }
     }
 }

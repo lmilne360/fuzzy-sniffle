@@ -939,7 +939,7 @@ private struct WorkoutProgressHeader: View {
     @Bindable var workout: Workout
     let now: Date
     /// Read (not owned) to surface the "Resting …" caption state — the same
-    /// controller ``RestTimerBar`` drives from `ActiveWorkoutView`.
+    /// controller ``RestTimerSheet`` and ``RestTimerMinimizedBar`` drive from `ActiveWorkoutView`.
     let restTimer: RestTimerController
     let onTogglePause: () -> Void
 
@@ -970,7 +970,7 @@ private struct WorkoutProgressHeader: View {
     private var pauseButton: some View {
         Button(action: onTogglePause) {
             Image(systemName: workout.isPaused ? "play.fill" : "pause.fill")
-                .font(.body)
+                .font(BaneFont.body(17))
                 .foregroundStyle(palette.text2)
         }
         .accessibilityLabel(workout.isPaused ? "Resume workout" : "Pause workout")
@@ -1213,7 +1213,7 @@ private struct ExerciseSection: View {
                 text: $workoutExercise.notes,
                 axis: .vertical
             )
-            .font(.callout)
+            .font(BaneFont.body(16))
             .foregroundStyle(palette.text2)
             .listRowBackground(palette.surface)
 
@@ -1231,14 +1231,14 @@ private struct ExerciseSection: View {
 
             Button(action: onAddSet) {
                 Label("Add Set", systemImage: "plus")
-                    .font(.callout)
+                    .font(BaneFont.body(16))
                     .foregroundStyle(palette.accent)
             }
             .listRowBackground(palette.surface)
 
             Button(action: onAddWarmupSet) {
                 Label("Add Warm-up Set", systemImage: "flame")
-                    .font(.callout)
+                    .font(BaneFont.body(16))
                     .foregroundStyle(palette.amber)
             }
             .listRowBackground(palette.surface)
@@ -1261,7 +1261,7 @@ private struct ExerciseSection: View {
                     "Alternate to the next exercise, then continue.",
                     systemImage: "arrow.triangle.2.circlepath"
                 )
-                .font(.caption)
+                .font(BaneFont.body(12))
                 .textCase(nil)
             }
         }
@@ -1331,7 +1331,7 @@ private struct ExerciseSection: View {
             }
         } label: {
             Image(systemName: "ellipsis.circle")
-                .font(.callout)
+                .font(BaneFont.body(16))
                 .foregroundStyle(palette.text2)
         }
         .accessibilityLabel("Exercise actions")
@@ -1403,10 +1403,10 @@ private struct SetRow: View {
                 .padding(.vertical, 6)
                 .background(set.completed ? palette.accentWash : .clear)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    RoundedRectangle(cornerRadius: BaneRadius.r2, style: .continuous)
                         .strokeBorder(set.completed ? palette.accent.opacity(0.32) : .clear, lineWidth: 1)
                 )
-                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: BaneRadius.r2, style: .continuous))
             if let previous {
                 previousLabel(previous)
             }
@@ -1460,7 +1460,7 @@ private struct SetRow: View {
                 isShowingPlateCalculator = true
             } label: {
                 Image(systemName: "circle.grid.2x1.fill")
-                    .font(.body)
+                    .font(BaneFont.body(17))
                     .foregroundStyle(palette.text3)
             }
             .buttonStyle(.plain)
@@ -1479,13 +1479,13 @@ private struct SetRow: View {
                 }
             } label: {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    RoundedRectangle(cornerRadius: BaneRadius.r1, style: .continuous)
                         .fill(set.completed ? palette.accent : .clear)
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    RoundedRectangle(cornerRadius: BaneRadius.r1, style: .continuous)
                         .strokeBorder(set.completed ? .clear : palette.lineStrong, lineWidth: 1)
                     if set.completed {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(BaneFont.heading(12))
                             .foregroundStyle(palette.onAccent)
                     }
                 }
@@ -1595,7 +1595,7 @@ private struct SetRow: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .frame(height: 34)
-                .background(palette.surface3, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .background(palette.surface3, in: RoundedRectangle(cornerRadius: BaneRadius.r2, style: .continuous))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1621,7 +1621,7 @@ private struct SetRow: View {
                     .font(BaneFont.mono(15, weight: .medium))
                     .foregroundStyle(palette.text)
                     .frame(maxWidth: .infinity, minHeight: 34)
-                    .background(palette.surface3, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .background(palette.surface3, in: RoundedRectangle(cornerRadius: BaneRadius.r2, style: .continuous))
             }
             .buttonStyle(.plain)
         }

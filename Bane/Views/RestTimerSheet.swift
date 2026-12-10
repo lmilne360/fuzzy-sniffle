@@ -177,7 +177,7 @@ struct RestTimerSheet: View {
             }
         } label: {
             Image(systemName: isEnteringExactDuration ? "keyboard.chevron.compact.down" : "keyboard")
-                .font(.body)
+                .font(BaneFont.body(17))
                 .frame(width: BaneButtonSize.medium.height, height: BaneButtonSize.medium.height)
         }
         .buttonStyle(.bane(.secondary))
@@ -201,7 +201,7 @@ struct RestTimerSheet: View {
             .padding(.horizontal, 12)
             .frame(height: BaneButtonSize.medium.height)
             .frame(maxWidth: .infinity)
-            .background(palette.surface3, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .background(palette.surface3, in: RoundedRectangle(cornerRadius: BaneRadius.r2, style: .continuous))
             .accessibilityLabel("Exact rest duration in seconds")
 
             Button("Set") {

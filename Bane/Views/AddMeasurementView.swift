@@ -68,7 +68,7 @@ struct AddMeasurementView: View {
                 .frame(maxWidth: 120)
             if let unit = unitLabel(for: spec) {
                 Text(unit)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.text2)
             }
         }
     }

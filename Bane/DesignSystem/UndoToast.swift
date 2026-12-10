@@ -43,9 +43,9 @@ struct UndoToast: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .background(palette.surface2)
-        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: BaneRadius.r2, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
+            RoundedRectangle(cornerRadius: BaneRadius.r2, style: .continuous)
                 .strokeBorder(palette.lineStrong, lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.4), radius: 20, y: 8)

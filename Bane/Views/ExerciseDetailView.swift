@@ -87,7 +87,7 @@ struct PersonalRecordRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: record.metric.systemImage)
-                .font(.body)
+                .font(BaneFont.body(17))
                 .frame(width: 28, height: 28)
                 .background(palette.accentWash, in: Circle())
                 .foregroundStyle(palette.accent)

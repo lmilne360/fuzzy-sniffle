@@ -41,10 +41,10 @@ struct BaneStatTile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.surface)
         .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: BaneRadius.r3, style: .continuous)
                 .strokeBorder(palette.line, lineWidth: 1)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: BaneRadius.r3, style: .continuous))
     }
 
     private var deltaColor: Color {

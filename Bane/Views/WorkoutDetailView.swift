@@ -141,7 +141,7 @@ private struct ExerciseDetailSection: View {
         Section {
             if !workoutExercise.notes.isEmpty {
                 Text(workoutExercise.notes)
-                    .font(.callout)
+                    .font(BaneFont.body(16))
                     .foregroundStyle(palette.text2)
                     .listRowBackground(palette.surface)
             }

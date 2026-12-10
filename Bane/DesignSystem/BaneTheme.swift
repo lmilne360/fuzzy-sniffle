@@ -68,6 +68,10 @@ struct BanePalette: Sendable {
     /// in both shells, so the accent itself can move between green and gold).
     let onAccent: Color
 
+    /// Foreground for content painted directly on `danger`, e.g. the filled
+    /// destructive confirm in ``DeleteWorkoutDialog`` (`.bn-dialog__confirm`).
+    let onDanger: Color
+
     static let bane = BanePalette(
         void: Color(hex: 0x07090A),
         bg: Color(hex: 0x0B0E0F),
@@ -86,7 +90,8 @@ struct BanePalette: Sendable {
         amber: Color(hex: 0xFFB020),
         danger: Color(hex: 0xFF4D2E),
         steel: Color(hex: 0x7FB3CC),
-        onAccent: Color(hex: 0x0A0D06)
+        onAccent: Color(hex: 0x0A0D06),
+        onDanger: Color(hex: 0x1A0400)
     )
 
     static let batman = BanePalette(
@@ -107,7 +112,8 @@ struct BanePalette: Sendable {
         amber: Color(hex: 0xFF9E2C),
         danger: Color(hex: 0xFF4A3D),
         steel: Color(hex: 0x6E8FB8),
-        onAccent: Color(hex: 0x100C00)
+        onAccent: Color(hex: 0x100C00),
+        onDanger: Color(hex: 0x1A0400)
     )
 }
 
@@ -135,4 +141,15 @@ extension Color {
             blue: Double(hex & 0xFF) / 255
         )
     }
+}
+
+/// Corner-radius scale mirroring the source system's `--bn-r-1/2/3` tokens:
+/// radii stay small so the UI reads as machined, not soft.
+enum BaneRadius {
+    /// `--bn-r-1` — badges, chips, small markers.
+    static let r1: CGFloat = 2
+    /// `--bn-r-2` — buttons, inputs, inset panels.
+    static let r2: CGFloat = 4
+    /// `--bn-r-3` — cards, sheets, dialogs.
+    static let r3: CGFloat = 8
 }

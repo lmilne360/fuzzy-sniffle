@@ -47,7 +47,7 @@ struct BaneButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: size.fontSize, weight: .bold))
+            .font(BaneFont.heading(size.fontSize))
             .tracking(1.1)
             .textCase(.uppercase)
             .lineLimit(1)
@@ -57,10 +57,10 @@ struct BaneButtonStyle: ButtonStyle {
             .background(background(pressed: configuration.isPressed))
             .foregroundStyle(foreground(pressed: configuration.isPressed))
             .overlay(
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                RoundedRectangle(cornerRadius: BaneRadius.r2, style: .continuous)
                     .strokeBorder(borderColor(pressed: configuration.isPressed), lineWidth: kind == .secondary || kind == .danger ? 1 : 0)
             )
-            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: BaneRadius.r2, style: .continuous))
             .opacity(isEnabled ? 1 : 0.38)
     }
 

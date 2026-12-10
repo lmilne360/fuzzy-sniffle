@@ -68,7 +68,7 @@ struct RoutineEditorView: View {
             Section("Exercises") {
                 if items.isEmpty {
                     Text("No exercises yet. Add one below.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.text2)
                 }
 
                 ForEach($items) { $item in
@@ -226,8 +226,8 @@ private struct DraftItemRow: View {
 
             if item.sets.isEmpty {
                 Text("No sets yet.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(BaneFont.body(12))
+                    .foregroundStyle(palette.text2)
             } else {
                 ForEach(Array($item.sets.enumerated()), id: \.element.id) { index, $set in
                     DraftSetRow(number: index + 1, set: $set) {
@@ -240,7 +240,7 @@ private struct DraftItemRow: View {
                 addSet()
             } label: {
                 Label("Add Set", systemImage: "plus")
-                    .font(.subheadline)
+                    .font(BaneFont.body(15))
             }
             .buttonStyle(.borderless)
         }
@@ -270,8 +270,8 @@ private struct DraftItemRow: View {
     private func fieldColumn(title: String, @ViewBuilder field: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .font(BaneFont.body(11))
+                .foregroundStyle(palette.text2)
             field()
                 .multilineTextAlignment(.leading)
                 .textFieldStyle(.roundedBorder)
@@ -337,8 +337,8 @@ private struct DraftSetRow: View {
     private func fieldColumn(title: String, @ViewBuilder field: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .font(BaneFont.body(11))
+                .foregroundStyle(palette.text2)
             field()
                 .multilineTextAlignment(.leading)
                 .textFieldStyle(.roundedBorder)

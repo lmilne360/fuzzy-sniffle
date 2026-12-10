@@ -110,14 +110,14 @@ struct ChartsView: View {
                 x: .value("Date", point.date),
                 y: .value(unitLabel, weightUnit.fromPounds(point.value))
             )
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(palette.accent)
             .interpolationMethod(.catmullRom)
 
             PointMark(
                 x: .value("Date", point.date),
                 y: .value(unitLabel, weightUnit.fromPounds(point.value))
             )
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(palette.accent)
         }
         .chartYScale(domain: .automatic(includesZero: false))
         .chartYAxisLabel(unitLabel)
@@ -178,9 +178,9 @@ private struct ChartCard<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: BaneRadius.r3, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: BaneRadius.r3, style: .continuous)
                 .strokeBorder(palette.line, lineWidth: 1)
         )
     }

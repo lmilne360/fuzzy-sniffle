@@ -65,9 +65,9 @@ struct CalendarView: View {
             monthGrid
         }
         .padding()
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: BaneRadius.r3, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: BaneRadius.r3, style: .continuous)
                 .strokeBorder(palette.line, lineWidth: 1)
         )
     }
@@ -78,7 +78,7 @@ struct CalendarView: View {
                 shiftMonth(by: -1)
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.headline)
+                    .font(BaneFont.heading(17, weight: .semibold))
                     .foregroundStyle(palette.accent)
             }
             .accessibilityLabel("Previous month")
@@ -95,7 +95,7 @@ struct CalendarView: View {
                 shiftMonth(by: 1)
             } label: {
                 Image(systemName: "chevron.right")
-                    .font(.headline)
+                    .font(BaneFont.heading(17, weight: .semibold))
                     .foregroundStyle(palette.accent)
             }
             .accessibilityLabel("Next month")

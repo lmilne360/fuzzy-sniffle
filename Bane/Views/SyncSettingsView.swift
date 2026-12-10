@@ -31,6 +31,7 @@ struct SyncSettingsView: View {
     @AppStorage(SyncPreferences.isEnabledKey) private var syncEnabled = false
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.banePalette) private var palette
 
     var body: some View {
         NavigationStack {
@@ -43,6 +44,8 @@ struct SyncSettingsView: View {
                     Text("When on, your workouts, routines, exercises, records, and body measurements sync across your devices through iCloud. Restart the app to apply a change. Requires an iCloud account.")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(palette.bg)
             .navigationTitle("iCloud Sync")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

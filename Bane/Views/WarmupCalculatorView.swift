@@ -15,6 +15,7 @@ struct WarmupCalculatorView: View {
     let onAdd: ([WarmupCalculator.WarmupSet]) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.banePalette) private var palette
 
     @State private var workingWeight: Double
 
@@ -81,6 +82,8 @@ struct WarmupCalculatorView: View {
                 previewSection
                 roundingSection
             }
+            .scrollContentBackground(.hidden)
+            .background(palette.bg)
             .navigationTitle("Warm-up Sets")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -106,7 +109,7 @@ struct WarmupCalculatorView: View {
             HStack {
                 TextField("0", value: $workingWeight.weightDisplay(in: weightUnit), format: .number)
                     .keyboardType(.decimalPad)
-                    .font(.title2.monospacedDigit())
+                    .font(BaneFont.mono(22).monospacedDigit())
                 Stepper(
                     "Working weight",
                     value: $workingWeight,
@@ -134,23 +137,19 @@ struct WarmupCalculatorView: View {
         Section("Warm-up sets") {
             if warmupSets.isEmpty {
                 Text("Enter a working weight above the bar to build a ramp.")
-                    .foregroundStyle(.secondary)
-                    .font(.callout)
+                    .foregroundStyle(palette.text2)
+                    .font(BaneFont.body())
             } else {
                 ForEach(Array(warmupSets.enumerated()), id: \.element.id) { index, set in
                     HStack {
-                        Text("W\(index + 1)")
-                            .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .frame(width: 30, height: 26)
-                            .background(Color.orange.opacity(0.2), in: Circle())
-                            .foregroundStyle(Color.orange)
+                        BaneBadge(text: "W\(index + 1)", kind: .amber, dot: false)
                         Text("\(percentLabel(set.percentage)) of working")
-                            .foregroundStyle(.secondary)
-                            .font(.caption)
+                            .foregroundStyle(palette.text2)
+                            .font(BaneFont.body(12))
                         Spacer()
                         Text("\(set.reps) × \(WeightFormat.weight(set.weight, in: weightUnit))")
-                            .fontWeight(.medium)
-                            .monospacedDigit()
+                            .font(BaneFont.mono(15).monospacedDigit())
+                            .foregroundStyle(palette.text)
                     }
                 }
             }

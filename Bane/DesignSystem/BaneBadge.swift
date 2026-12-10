@@ -33,9 +33,9 @@ struct BaneBadge: View {
         .frame(height: 24)
         .background(background)
         .overlay(
-            RoundedRectangle(cornerRadius: 2, style: .continuous).strokeBorder(borderColor, lineWidth: 1)
+            RoundedRectangle(cornerRadius: BaneRadius.r1, style: .continuous).strokeBorder(borderColor, lineWidth: 1)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: BaneRadius.r1, style: .continuous))
     }
 
     private var foreground: Color {

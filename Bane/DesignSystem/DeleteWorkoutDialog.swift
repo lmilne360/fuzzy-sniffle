@@ -43,7 +43,7 @@ struct DeleteWorkoutDialog: View {
                     .font(BaneFont.heading(19))
                     .foregroundStyle(palette.text)
                 Text("The session is removed from your history and its volume stops counting toward your trends.")
-                    .font(.subheadline)
+                    .font(BaneFont.body(15))
                     .foregroundStyle(palette.text2)
                 recap
             }
@@ -60,19 +60,19 @@ struct DeleteWorkoutDialog: View {
             .padding(.bottom, 22)
         }
         .background(palette.surface2)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: BaneRadius.r3, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: BaneRadius.r3, style: .continuous)
                 .strokeBorder(palette.lineStrong, lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.5), radius: 30, y: 14)
+        .shadow(color: palette.void.opacity(0.5), radius: 30, y: 14)
         .frame(maxWidth: 380)
     }
 
     private var recap: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(workout.name)
-                .font(.subheadline.weight(.bold))
+                .font(BaneFont.heading(15))
                 .foregroundStyle(palette.text)
             HStack(spacing: 14) {
                 Text(workout.date)
@@ -94,9 +94,9 @@ struct DeleteWorkoutDialog: View {
         }
         .padding(14)
         .background(palette.void)
-        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: BaneRadius.r2, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
+            RoundedRectangle(cornerRadius: BaneRadius.r2, style: .continuous)
                 .strokeBorder(palette.line, lineWidth: 1)
         )
     }
@@ -110,13 +110,13 @@ private struct DeleteWorkoutConfirmButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: .bold))
+            .font(BaneFont.heading(13))
             .tracking(1.1)
             .textCase(.uppercase)
             .frame(maxWidth: .infinity)
             .frame(height: 44)
             .background(configuration.isPressed ? palette.danger.opacity(0.85) : palette.danger)
-            .foregroundStyle(Color(hex: 0x1A0400))
-            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .foregroundStyle(palette.onDanger)
+            .clipShape(RoundedRectangle(cornerRadius: BaneRadius.r2, style: .continuous))
     }
 }

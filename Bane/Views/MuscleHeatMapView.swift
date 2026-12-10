@@ -79,9 +79,9 @@ struct MuscleHeatMapView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: BaneRadius.r3, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: BaneRadius.r3, style: .continuous)
                 .strokeBorder(palette.line, lineWidth: 1)
         )
     }
@@ -100,9 +100,9 @@ struct MuscleHeatMapView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: BaneRadius.r3, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: BaneRadius.r3, style: .continuous)
                     .strokeBorder(palette.line, lineWidth: 1)
             )
         }
