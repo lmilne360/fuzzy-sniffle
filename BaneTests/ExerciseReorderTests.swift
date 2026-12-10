@@ -88,8 +88,8 @@ final class ExerciseReorderTests: XCTestCase {
     }
 
     /// Superset membership is untouched by the move itself — dissolving a
-    /// group the drag splits apart is the caller's job (`normalizeSupersets`
-    /// in `ActiveWorkoutView`), not `ExerciseReorder`'s.
+    /// group the drag splits apart is the caller's job (`moveExercises` on
+    /// `ActiveWorkoutSession`), not `ExerciseReorder`'s.
     func testSupersetMembershipTravelsWithTheExercise() {
         let workout = workout(count: 3)
         let group = UUID()

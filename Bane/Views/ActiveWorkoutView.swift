@@ -15,123 +15,17 @@ enum RPEScale {
     }
 }
 
-/// Insertion of a single manually-added warm-up set into an exercise.
+/// Identifies which field of which set currently owns the keyboard.
 ///
-/// Extracted from the view so the ordering contract — warm-ups lead, the new
-/// row tails the existing warm-up block, working sets renumber to follow — is
-/// unit-testable against SwiftData models.
-enum ManualWarmup {
-    /// Appends a blank warm-up set to `workoutExercise`, ordered at the tail of
-    /// the warm-up block (ahead of the working sets), and renumbers the working
-    /// sets to follow. Returns the newly inserted set.
-    ///
-    /// `bodyWeight` seeds the set's weight when the exercise is bodyweight (see
-    /// ``BodyweightDefault``); pass `nil` when none has been recorded.
-    @discardableResult
-    static func insert(into workoutExercise: WorkoutExercise, bodyWeight: Double? = nil) -> SetEntry {
-        let warmups = workoutExercise.orderedSets.filter(\.isWarmup)
-        let workingSets = workoutExercise.orderedSets.filter { !$0.isWarmup }
-
-        let seededWeight = BodyweightDefault.weight(
-            for: workoutExercise.exercise, bodyWeight: bodyWeight, fallback: 0
-        )
-        let newWarmup = SetEntry(
-            order: warmups.count,
-            weight: seededWeight,
-            isWarmup: true,
-            weightIsSuggested: seededWeight > 0
-        )
-        newWarmup.workoutExercise = workoutExercise
-        workoutExercise.sets.append(newWarmup)
-
-        // Warm-ups lead; working sets follow the (now larger) warm-up block.
-        for (offset, set) in workingSets.enumerated() {
-            set.order = warmups.count + 1 + offset
-        }
-        return newWarmup
-    }
-}
-
-/// Seeding a new set's starting weight for bodyweight exercises.
-///
-/// Extracted from the view so the rule — a bodyweight exercise's unset weight
-/// defaults to the user's most recently recorded body weight rather than
-/// zero — is unit-testable without SwiftData.
-enum BodyweightDefault {
-    /// The weight a freshly created set should start at. Returns `bodyWeight`
-    /// when `exercise` trains bodyweight and a body weight has been recorded;
-    /// otherwise returns `fallback` unchanged (typically `0`, or a copied-
-    /// forward previous weight).
-    static func weight(for exercise: Exercise?, bodyWeight: Double?, fallback: Double) -> Double {
-        guard exercise?.isBodyweight == true, let bodyWeight else { return fallback }
-        return bodyWeight
-    }
-}
-
-/// Reordering exercises within an active workout via drag-to-reorder.
-///
-/// Extracted from the view so the contract — `order` renumbers to match the
-/// dragged sequence while each exercise's own data (sets, notes, superset
-/// membership) travels untouched — is unit-testable against SwiftData models
-/// (ba-4j8). Superset membership travels with each exercise as-is; dissolving
-/// a group the move splits apart is the caller's responsibility (see
-/// `ActiveWorkoutView.normalizeSupersets`).
-enum ExerciseReorder {
-    /// Moves exercises within `workout` per the standard SwiftUI `onMove`
-    /// semantics (source offsets relative to the current order, landing before
-    /// `destination`), renumbering `order` to match the new sequence.
-    static func move(in workout: Workout, from source: IndexSet, to destination: Int) {
-        var ordered = workout.orderedExercises
-        ordered.move(fromOffsets: source, toOffset: destination)
-        for (index, exercise) in ordered.enumerated() where exercise.order != index {
-            exercise.order = index
-        }
-    }
-}
-
-/// Swapping an active-workout exercise for an alternative.
-///
-/// Extracted from the view so the contract — the referenced exercise changes
-/// while the logged set structure (reps, weight, completion, warm-up flags,
-/// order) is left untouched — is unit-testable against SwiftData models (ba-oy0.4).
-enum ExerciseSwap {
-    /// Repoints `workoutExercise` at `replacement`, keeping every logged set as
-    /// it was. Only the exercise identity changes, so notes, superset grouping,
-    /// and the set ladder all carry over.
-    static func swap(_ workoutExercise: WorkoutExercise, to replacement: Exercise) {
-        workoutExercise.exercise = replacement
-    }
-}
-
-/// Enforcing the superset-membership invariant after a grouping or roster edit.
-///
-/// Extracted from the view so `WorkoutFinish` (pruning exercises out from
-/// under a superset when the workout finishes) can reuse the exact same rule
-/// the view's own grouping edits (`supersetWithNext`, `leaveSuperset`,
-/// `remove`, `moveExercises`) already enforce, without duplicating it.
-enum Supersets {
-    /// Every group must have two or more *contiguous* members. Any run
-    /// shorter than two is dissolved back to solo exercises. Run after any
-    /// edit that can change grouping or membership (reordering, leaving,
-    /// removing an exercise).
-    static func normalize(_ workout: Workout) {
-        let ordered = workout.orderedExercises
-        var start = 0
-        while start < ordered.count {
-            guard let group = ordered[start].supersetGroup else {
-                start += 1
-                continue
-            }
-            var end = start
-            while end < ordered.count && ordered[end].supersetGroup == group {
-                end += 1
-            }
-            if end - start < 2 {
-                for i in start..<end { ordered[i].supersetGroup = nil }
-            }
-            start = end
-        }
-    }
+/// Hoisted to `ActiveWorkoutView` rather than local to each `SetRow` so that
+/// completing a rest can move focus to a different set — possibly in another
+/// exercise's row entirely. A per-row `@FocusState` has no way to reach
+/// outside its own row; a shared one, passed down as a `FocusState.Binding`,
+/// does (ba-84b).
+struct SetFieldFocus: Hashable {
+    enum Field: Hashable { case reps, weight }
+    let setID: UUID
+    let field: Field
 }
 
 /// Discarding incomplete sets (and exercises left empty by that) when a
@@ -192,19 +86,6 @@ enum WorkoutFinish {
     }
 }
 
-/// Identifies which field of which set currently owns the keyboard.
-///
-/// Hoisted to `ActiveWorkoutView` rather than local to each `SetRow` so that
-/// completing a rest can move focus to a different set — possibly in another
-/// exercise's row entirely. A per-row `@FocusState` has no way to reach
-/// outside its own row; a shared one, passed down as a `FocusState.Binding`,
-/// does (ba-84b).
-struct SetFieldFocus: Hashable {
-    enum Field: Hashable { case reps, weight }
-    let setID: UUID
-    let field: Field
-}
-
 /// The "still working out?" staleness check for the active-workout session
 /// clock.
 ///
@@ -222,94 +103,6 @@ enum StaleWorkoutCheck {
         guard let startedAt = workout.startedAt else { return false }
         guard workout.pausedAt == nil, workout.pausedTotal == 0 else { return false }
         return now.timeIntervalSince(startedAt) > threshold
-    }
-}
-
-/// Look-up of what the user did *last time* for an exercise, surfaced as ghost
-/// values beside each set while logging (Strong's signature "previous" column).
-///
-/// Extracted from the view so the two rules — which past session counts, and how
-/// its sets line up with the current ones — are unit-testable against SwiftData
-/// models. Purely read-only: it traverses existing relationships and never
-/// mutates or fetches (ba-oy0.1).
-enum PreviousSession {
-    /// A single set's performed values from a previous session, in canonical
-    /// pounds (the UI converts to the user's unit at the display boundary).
-    struct SetValue: Equatable {
-        let reps: Int
-        /// Weight in canonical pounds — see ``WeightUnit``.
-        let weight: Double
-    }
-
-    /// The working sets `exercise` was last trained with, drawn from its most
-    /// recent *finished* workout other than `current`. Warm-ups are excluded and
-    /// the sets come back in performed order; empty when the exercise has no
-    /// prior finished session.
-    static func lastWorkingSets(
-        for exercise: Exercise,
-        excluding current: WorkoutExercise
-    ) -> [SetEntry] {
-        let mostRecent = exercise.workoutExercises
-            .filter { $0.id != current.id }
-            .compactMap { entry -> (Date, WorkoutExercise)? in
-                guard let finishedAt = entry.workout?.finishedAt else { return nil }
-                return (finishedAt, entry)
-            }
-            .max { $0.0 < $1.0 }?
-            .1
-        return mostRecent?.orderedSets.filter { !$0.isWarmup } ?? []
-    }
-
-    /// Maps each current *working* set to the value performed in the same
-    /// position last session, keyed by set id for the row to look up. Sets beyond
-    /// last session's count — and warm-up rows — are absent, so no ghost shows.
-    static func lastValues(for workoutExercise: WorkoutExercise) -> [UUID: SetValue] {
-        guard let exercise = workoutExercise.exercise else { return [:] }
-        let previous = lastWorkingSets(for: exercise, excluding: workoutExercise)
-        guard !previous.isEmpty else { return [:] }
-
-        var values: [UUID: SetValue] = [:]
-        var index = 0
-        for set in workoutExercise.orderedSets where !set.isWarmup {
-            guard index < previous.count else { break }
-            values[set.id] = SetValue(reps: previous[index].reps, weight: previous[index].weight)
-            index += 1
-        }
-        return values
-    }
-}
-
-/// The set to move to once a rest completes or is being previewed: the
-/// resting exercise's own next incomplete set, or the next exercise's first
-/// set once this one is fully logged.
-///
-/// Extracted from the view so this traversal — shared by rest-completion
-/// focus-advance and the rest sheet's "next up" preview — is unit-testable
-/// against SwiftData models and can't drift between the two call sites.
-enum NextSet {
-    struct Match {
-        let workoutExercise: WorkoutExercise
-        let set: SetEntry
-        /// This set's 1-based position within `workoutExercise`'s sets.
-        let position: Int
-        /// Total sets in `workoutExercise`, for a "position of total" display.
-        let total: Int
-    }
-
-    /// The next set to work on after `workoutExercise`, within `workout`'s
-    /// exercise order. `nil` when `workoutExercise` is the workout's last
-    /// exercise and it's fully logged.
-    static func find(after workoutExercise: WorkoutExercise, in workout: Workout) -> Match? {
-        let ordered = workoutExercise.orderedSets
-        if let index = ordered.firstIndex(where: { !$0.completed }) {
-            return Match(workoutExercise: workoutExercise, set: ordered[index], position: index + 1, total: ordered.count)
-        }
-        let exercises = workout.orderedExercises
-        guard let exerciseIndex = exercises.firstIndex(where: { $0.id == workoutExercise.id }),
-              exerciseIndex + 1 < exercises.count else { return nil }
-        let nextExercise = exercises[exerciseIndex + 1]
-        guard let firstSet = nextExercise.orderedSets.first else { return nil }
-        return Match(workoutExercise: nextExercise, set: firstSet, position: 1, total: nextExercise.orderedSets.count)
     }
 }
 
@@ -404,23 +197,28 @@ struct ActiveWorkoutView: View {
                         ExerciseSection(
                             workoutExercise: workoutExercise,
                             defaultRestSeconds: defaultRestSeconds,
-                            superset: superset(for: workoutExercise),
+                            session: session,
+                            superset: session.superset(for: workoutExercise),
                             focusedField: $focusedField,
-                            onAddSet: { addSet(to: workoutExercise) },
-                            onAddWarmupSet: { addWarmupSet(to: workoutExercise) },
-                            onDeleteSets: { offsets in
-                                deleteSets(at: offsets, from: workoutExercise)
+                            onAddSet: {
+                                session.addSet(to: workoutExercise, bodyWeight: currentBodyWeight)
                             },
-                            onRemoveExercise: { remove(workoutExercise) },
+                            onAddWarmupSet: {
+                                session.addWarmupSet(to: workoutExercise, bodyWeight: currentBodyWeight)
+                            },
+                            onDeleteSets: { offsets in
+                                session.deleteSets(at: offsets, from: workoutExercise)
+                            },
+                            onRemoveExercise: { session.removeExercise(workoutExercise) },
                             onSwap: { swappingExercise = workoutExercise },
                             onComplete: { set in startRest(for: workoutExercise, set: set) },
                             onUncomplete: { _ in restTimer.stop() },
                             onOpenWarmups: { warmupTarget = workoutExercise },
-                            onSupersetWithNext: hasNextExercise(after: workoutExercise)
-                                ? { supersetWithNext(workoutExercise) }
+                            onSupersetWithNext: session.canSupersetWithNext(workoutExercise)
+                                ? { session.supersetWithNext(workoutExercise) }
                                 : nil,
                             onLeaveSuperset: workoutExercise.isInSuperset
-                                ? { leaveSuperset(workoutExercise) }
+                                ? { session.leaveSuperset(workoutExercise) }
                                 : nil
                         )
                     }
@@ -467,7 +265,9 @@ struct ActiveWorkoutView: View {
             }
             .sheet(isPresented: $isPickingExercise) {
                 NavigationStack {
-                    ExercisePickerView(onSelect: add(_:))
+                    ExercisePickerView(onSelect: { exercise in
+                        session.addExercise(exercise, bodyWeight: currentBodyWeight)
+                    })
                 }
             }
             .sheet(item: $swappingExercise) { workoutExercise in
@@ -475,19 +275,21 @@ struct ActiveWorkoutView: View {
                     ExercisePickerView(
                         alternativesFor: workoutExercise.exercise,
                         title: "Swap Exercise",
-                        onSelect: { swap(workoutExercise, to: $0) }
+                        onSelect: { session.swapExercise(workoutExercise, to: $0) }
                     )
                 }
             }
             .sheet(item: $warmupTarget) { workoutExercise in
                 WarmupCalculatorView(
-                    initialWorkingWeight: warmupSeedWeight(for: workoutExercise),
-                    onAdd: { warmups in addWarmupSets(warmups, to: workoutExercise) }
+                    initialWorkingWeight: session.warmupSeedWeight(for: workoutExercise),
+                    onAdd: { warmups in session.replaceWarmups(warmups, in: workoutExercise) }
                 )
             }
             .sheet(isPresented: $isReorderingExercises) {
                 NavigationStack {
-                    ReorderExercisesView(workout: workout, onMove: moveExercises)
+                    ReorderExercisesView(workout: workout) { source, destination in
+                        session.moveExercises(from: source, to: destination)
+                    }
                 }
             }
             .confirmationDialog(
@@ -619,10 +421,8 @@ struct ActiveWorkoutView: View {
     /// running, derived from the exercise its current rest belongs to. `nil`
     /// once idle or when the rest's exercise was the workout's last one.
     private func restNextSetPreview() -> NextSet.Match? {
-        guard let exerciseID = restTimer.exerciseID,
-              let workoutExercise = workout.orderedExercises.first(where: { $0.id == exerciseID })
-        else { return nil }
-        return NextSet.find(after: workoutExercise, in: workout)
+        guard let exerciseID = restTimer.exerciseID else { return nil }
+        return session.nextSet(afterExerciseID: exerciseID)
     }
 
     /// (Re)binds `restTimer.onComplete` to *this* view instance.
@@ -640,24 +440,32 @@ struct ActiveWorkoutView: View {
             restTimer.onComplete = nil
             return
         }
+        let context = modelContext
         restTimer.onComplete = { [weak workout] in
             isRestSheetMinimized = true
+            // Moves keyboard focus to the next incomplete set of the rested
+            // exercise, or the next exercise's first set once it's fully logged.
             guard let workout,
-                  let workoutExercise = workout.orderedExercises.first(where: { $0.id == exerciseID })
+                  let next = ActiveWorkoutSession(workout: workout, context: context)
+                      .nextSet(afterExerciseID: exerciseID)
             else { return }
-            advanceFocus(after: workoutExercise)
+            focusedField = SetFieldFocus(setID: next.set.id, field: .reps)
         }
     }
 
-    /// Moves keyboard focus to the next incomplete set of `workoutExercise`,
-    /// or the next exercise's first set if this one is fully logged. Called
-    /// when a rest completes.
-    private func advanceFocus(after workoutExercise: WorkoutExercise) {
-        guard let next = NextSet.find(after: workoutExercise, in: workout) else { return }
-        focusedField = SetFieldFocus(setID: next.set.id, field: .reps)
+    // MARK: - Session
+
+    /// Every edit to the in-progress workout goes through this — it keeps
+    /// set/exercise ordering and superset grouping consistent.
+    private var session: ActiveWorkoutSession {
+        ActiveWorkoutSession(workout: workout, context: modelContext)
     }
 
-    // MARK: - Session clock
+    /// The user's most recently recorded body weight, or `nil` if none has been
+    /// entered. Seeds new sets of bodyweight exercises.
+    private var currentBodyWeight: Double? {
+        bodyMeasurements.first(where: { $0.weight != nil })?.weight
+    }
 
     /// Toggles the session pause/resume state, freezing (or restoring) both
     /// the session clock and the rest timer at exactly the same instant.
@@ -689,208 +497,10 @@ struct ActiveWorkoutView: View {
         complete(at: workout.lastLoggedSetTimestamp ?? workout.startedAt ?? .now, whenEmpty: discard)
     }
 
-    // MARK: - Mutations
-
-    /// The user's most recently recorded body weight, or `nil` if none has been
-    /// entered. Feeds ``BodyweightDefault`` when seeding new sets.
-    private var currentBodyWeight: Double? {
-        bodyMeasurements.first(where: { $0.weight != nil })?.weight
-    }
-
-    /// Appends the chosen exercise to the workout, seeding it with one empty set
-    /// so the user can start logging immediately.
-    private func add(_ exercise: Exercise) {
-        let workoutExercise = WorkoutExercise(
-            order: workout.exercises.count,
-            exercise: exercise
-        )
-        workoutExercise.workout = workout
-        workout.exercises.append(workoutExercise)
-
-        let seededWeight = BodyweightDefault.weight(for: exercise, bodyWeight: currentBodyWeight, fallback: 0)
-        let firstSet = SetEntry(
-            order: 0,
-            weight: seededWeight,
-            weightIsSuggested: seededWeight > 0
-        )
-        firstSet.workoutExercise = workoutExercise
-        workoutExercise.sets.append(firstSet)
-    }
-
-    /// Swaps `workoutExercise` for `replacement`, preserving its logged sets.
-    /// The user picked an alternative (same primary muscle) from the swap sheet.
-    private func swap(_ workoutExercise: WorkoutExercise, to replacement: Exercise) {
-        ExerciseSwap.swap(workoutExercise, to: replacement)
-    }
-
-    /// Adds a new set to the exercise, copying the reps/weight of the last set as
-    /// a sensible starting point.
-    private func addSet(to workoutExercise: WorkoutExercise) {
-        let previous = workoutExercise.orderedSets.last
-        let fallbackWeight = BodyweightDefault.weight(
-            for: workoutExercise.exercise, bodyWeight: currentBodyWeight, fallback: 0
-        )
-        let seededWeight = previous?.weight ?? fallbackWeight
-        let newSet = SetEntry(
-            order: workoutExercise.sets.count,
-            reps: previous?.reps ?? 0,
-            weight: seededWeight,
-            repsIsSuggested: previous != nil,
-            weightIsSuggested: previous != nil
-        )
-        newSet.workoutExercise = workoutExercise
-        workoutExercise.sets.append(newSet)
-    }
-
-    /// Replaces the exercise's warm-up sets with a freshly calculated ladder,
-    /// prepending them ahead of the working sets and renumbering so warm-ups lead.
-    ///
-    /// Existing warm-ups are cleared first so re-running the calculator swaps in a
-    /// new ramp rather than stacking duplicates; the working sets keep their
-    /// order. Marked `isWarmup`, the new rows are ordinary sets the user can edit
-    /// or delete like any other.
-    private func addWarmupSets(
-        _ warmups: [WarmupCalculator.WarmupSet],
-        to workoutExercise: WorkoutExercise
-    ) {
-        guard !warmups.isEmpty else { return }
-
-        let workingSets = workoutExercise.orderedSets.filter { !$0.isWarmup }
-        for stale in workoutExercise.sets where stale.isWarmup {
-            modelContext.delete(stale)
-        }
-
-        let newWarmups = warmups.enumerated().map { index, warmup in
-            let set = SetEntry(order: index, reps: warmup.reps, weight: warmup.weight, isWarmup: true)
-            set.workoutExercise = workoutExercise
-            return set
-        }
-        workoutExercise.sets.append(contentsOf: newWarmups)
-
-        // Warm-ups lead in ladder order, working sets follow in their existing order.
-        for (offset, set) in workingSets.enumerated() {
-            set.order = newWarmups.count + offset
-        }
-    }
-
-    /// Inserts a single blank warm-up set ahead of the working sets, renumbering
-    /// so warm-ups lead. The new row is an ordinary editable set (reps/weight)
-    /// flagged `isWarmup`, tailing any existing warm-ups.
-    private func addWarmupSet(to workoutExercise: WorkoutExercise) {
-        ManualWarmup.insert(into: workoutExercise, bodyWeight: currentBodyWeight)
-    }
-
-    /// Weight the warm-up calculator opens on: the heaviest working set, falling
-    /// back to the last logged set, then zero for a fresh exercise.
-    private func warmupSeedWeight(for workoutExercise: WorkoutExercise) -> Double {
-        let working = workoutExercise.orderedSets.filter { !$0.isWarmup }
-        return working.map(\.weight).max()
-            ?? workoutExercise.orderedSets.last?.weight
-            ?? 0
-    }
-
-    private func deleteSets(at offsets: IndexSet, from workoutExercise: WorkoutExercise) {
-        let ordered = workoutExercise.orderedSets
-        for index in offsets {
-            modelContext.delete(ordered[index])
-        }
-        // Compact remaining orders so future inserts stay contiguous.
-        for (index, set) in workoutExercise.orderedSets.enumerated() where set.order != index {
-            set.order = index
-        }
-    }
-
-    /// Reorders exercises per a drag-to-reorder gesture, then dissolves any
-    /// superset the move split apart (mirrors ``remove(_:)``'s invariant upkeep).
-    private func moveExercises(from source: IndexSet, to destination: Int) {
-        ExerciseReorder.move(in: workout, from: source, to: destination)
-        normalizeSupersets()
-    }
-
-    private func remove(_ workoutExercise: WorkoutExercise) {
-        modelContext.delete(workoutExercise)
-        for (index, remaining) in workout.orderedExercises.enumerated() where remaining.order != index {
-            remaining.order = index
-        }
-        // Removing a member may leave a superset with a single exercise.
-        normalizeSupersets()
-    }
-
-    // MARK: - Supersets
-
-    /// Display metadata for the superset `workoutExercise` belongs to, or `nil`
-    /// if it stands alone. Letters (A, B, …) are assigned top-to-bottom.
-    private func superset(for workoutExercise: WorkoutExercise) -> SupersetContext? {
-        guard let group = workoutExercise.supersetGroup,
-              let letter = supersetLetters[group] else { return nil }
-        for block in workout.exerciseGroups where block.first?.supersetGroup == group {
-            guard let position = block.firstIndex(where: { $0.id == workoutExercise.id }) else {
-                break
-            }
-            return SupersetContext(letter: letter, index: position + 1, count: block.count)
-        }
-        return nil
-    }
-
-    /// Stable A, B, C… labels for each active superset, in display order.
-    private var supersetLetters: [UUID: String] {
-        var letters: [UUID: String] = [:]
-        var index = 0
-        for block in workout.exerciseGroups where block.count > 1 {
-            guard let group = block.first?.supersetGroup else { continue }
-            let scalar = UnicodeScalar(65 + min(index, 25))!
-            letters[group] = String(scalar)
-            index += 1
-        }
-        return letters
-    }
-
-    private func hasNextExercise(after workoutExercise: WorkoutExercise) -> Bool {
-        let ordered = workout.orderedExercises
-        guard let index = ordered.firstIndex(where: { $0.id == workoutExercise.id }) else {
-            return false
-        }
-        return index + 1 < ordered.count
-    }
-
-    /// Links `workoutExercise` with the exercise directly below it into a
-    /// superset — extending its existing group, or creating a fresh one.
-    private func supersetWithNext(_ workoutExercise: WorkoutExercise) {
-        let ordered = workout.orderedExercises
-        guard let index = ordered.firstIndex(where: { $0.id == workoutExercise.id }),
-              index + 1 < ordered.count else { return }
-        let group = workoutExercise.supersetGroup ?? UUID()
-        workoutExercise.supersetGroup = group
-        ordered[index + 1].supersetGroup = group
-        normalizeSupersets()
-    }
-
-    /// Detaches `workoutExercise` from its superset, dissolving the group if
-    /// only one member would remain.
-    private func leaveSuperset(_ workoutExercise: WorkoutExercise) {
-        workoutExercise.supersetGroup = nil
-        normalizeSupersets()
-    }
-
-    /// Enforces the superset invariant: every group must have two or more
-    /// *contiguous* members. Any run shorter than two is dissolved back to solo
-    /// exercises. Run after any grouping edit.
-    private func normalizeSupersets() {
-        Supersets.normalize(workout)
-    }
-
-    /// Completes the session at `finishedAt`: discards any set never marked
-    /// complete (including warm-ups) and any exercise that leaves empty,
-    /// stamps the finish time so it moves to history, mirrors it to Apple
-    /// Health (best-effort), and drops its rest-timer controller from the
-    /// registry now that the session is over.
-    ///
-    /// If nothing was ever completed, pruning would discard the whole
-    /// workout — `whenEmpty` decides what happens instead, since the two
-    /// callers need different fallbacks: the interactive Finish button blocks
-    /// with an alert (there's a user present to go back and log something),
-    /// while the stale-session auto-end has no user to show that to, so it
-    /// discards the workout outright.
+    /// Completes the session at `finishedAt`: prunes incomplete sets, stamps
+    /// the finish time, mirrors it to Apple Health (best-effort), and drops
+    /// its rest-timer controller. `whenEmpty` runs instead when nothing was
+    /// ever completed.
     private func complete(at finishedAt: Date, whenEmpty: () -> Void) {
         guard WorkoutFinish.pruneIncompleteSets(in: workout, context: modelContext) else {
             whenEmpty()
@@ -906,8 +516,7 @@ struct ActiveWorkoutView: View {
     }
 
     /// Completes the session now — the ordinary "Finish" action. Blocks with
-    /// an alert if nothing was ever marked complete, rather than saving (or
-    /// discarding) on the user's behalf.
+    /// an alert if nothing was ever marked complete.
     private func finish() {
         complete(at: .now) { isShowingNothingCompletedAlert = true }
     }
@@ -1120,7 +729,7 @@ private struct WorkoutProgressHeader: View {
 /// produced the wrong section, mis-attributed the drag to a child row (the
 /// notes field), or crashed outright. A plain list of exercise names is the
 /// uniform shape `.onMove` is built for, so it drives the same
-/// ``ActiveWorkoutView/moveExercises(from:to:)`` reliably.
+/// ``ActiveWorkoutSession/moveExercises(from:to:)`` reliably.
 private struct ReorderExercisesView: View {
     @Bindable var workout: Workout
     let onMove: (IndexSet, Int) -> Void
@@ -1152,26 +761,6 @@ private struct ReorderExercisesView: View {
     }
 }
 
-// MARK: - Superset context
-
-/// Display metadata describing where an exercise sits within its superset.
-///
-/// Built per-render from the workout's grouping so the header can show a stable
-/// "Superset A · 1 of 2" chip and decide whether to prompt the user to alternate
-/// to the next exercise.
-struct SupersetContext {
-    /// Group label assigned top-to-bottom (A, B, C…).
-    let letter: String
-    /// This exercise's 1-based position within the group.
-    let index: Int
-    /// Total number of exercises in the group.
-    let count: Int
-
-    /// `true` when this is the final exercise in the group — after it the user
-    /// loops back to the top rather than alternating onward.
-    var isLast: Bool { index == count }
-}
-
 // MARK: - Exercise section
 
 /// One exercise within the active workout: its header, notes, set list, and an
@@ -1180,6 +769,8 @@ private struct ExerciseSection: View {
     @Bindable var workoutExercise: WorkoutExercise
     /// App-wide default, shown as the fallback choice in the rest override menu.
     let defaultRestSeconds: Int
+    /// The active session every set edit goes through.
+    let session: ActiveWorkoutSession
     /// Superset placement for this exercise, or `nil` when it stands alone.
     let superset: SupersetContext?
     /// Which set's field owns the keyboard, hoisted to the workout level so a
@@ -1220,6 +811,7 @@ private struct ExerciseSection: View {
             ForEach(workoutExercise.orderedSets) { set in
                 SetRow(
                     set: set,
+                    session: session,
                     previous: previousValues[set.id],
                     focusedField: focusedField,
                     onComplete: onComplete,
@@ -1357,6 +949,9 @@ private struct ExerciseSection: View {
 /// tap-to-complete checkmark.
 private struct SetRow: View {
     @Bindable var set: SetEntry
+    /// Every mutation of `set` (completion, warm-up flag, typed values) goes
+    /// through the session so ordering and suggested-value rules hold.
+    let session: ActiveWorkoutSession
     /// What was performed for this set last session, or `nil` when there's no
     /// prior session to show. Drives the "last time" ghost line.
     let previous: PreviousSession.SetValue?
@@ -1417,7 +1012,7 @@ private struct SetRow: View {
     private var fields: some View {
         HStack(spacing: 12) {
             Button {
-                set.isWarmup.toggle()
+                session.toggleWarmup(set)
             } label: {
                 Text(set.isWarmup ? "W" : "\(set.order + 1)")
                     .font(BaneFont.mono(13, weight: .semibold))
@@ -1469,12 +1064,9 @@ private struct SetRow: View {
 
             Button {
                 focusedField.wrappedValue = nil
-                set.completed.toggle()
-                if set.completed {
-                    set.completedAt = Date()
+                if session.toggleCompletion(of: set) {
                     onComplete(set)
                 } else {
-                    set.completedAt = nil
                     onUncomplete(set)
                 }
             } label: {
@@ -1552,8 +1144,7 @@ private struct SetRow: View {
             set: { newValue in
                 weightFieldOverride = newValue
                 if let newValue {
-                    set.weight = weightUnit.toPounds(newValue)
-                    set.weightIsSuggested = false
+                    session.setWeight(weightUnit.toPounds(newValue), for: set)
                 }
             }
         )
@@ -1571,8 +1162,7 @@ private struct SetRow: View {
             set: { newValue in
                 repsFieldOverride = newValue
                 if let newValue {
-                    set.reps = newValue
-                    set.repsIsSuggested = false
+                    session.setReps(newValue, for: set)
                 }
             }
         )
