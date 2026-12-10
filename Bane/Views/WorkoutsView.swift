@@ -178,9 +178,13 @@ struct WorkoutsView: View {
 
     /// Creates a fresh empty workout and opens it for logging.
     private func startWorkout() {
-        let workout = Workout(startedAt: .now)
-        modelContext.insert(workout)
-        activeWorkout = workout
+        activeWorkout = lifecycle.startEmpty()
+    }
+
+    /// Start and delete go through the workout lifecycle so deleting an
+    /// in-progress session also stops and forgets its rest timer.
+    private var lifecycle: WorkoutLifecycle {
+        .live(context: modelContext)
     }
 
     /// Deletes the swiped workouts (and their cascade of exercises/sets) from
@@ -189,7 +193,7 @@ struct WorkoutsView: View {
     /// same query.
     private func delete(_ offsets: IndexSet, from section: [Workout]) {
         for index in offsets {
-            modelContext.delete(section[index])
+            lifecycle.delete(section[index])
         }
     }
 
@@ -225,7 +229,7 @@ struct WorkoutsView: View {
                 remaining -= 1
                 undoSecondsRemaining = remaining
             }
-            modelContext.delete(workout)
+            lifecycle.delete(workout)
             deletedWorkout = nil
             undoSecondsRemaining = nil
             undoTask = nil
@@ -246,7 +250,7 @@ struct WorkoutsView: View {
         guard let deletedWorkout else { return }
         undoTask?.cancel()
         undoTask = nil
-        modelContext.delete(deletedWorkout)
+        lifecycle.delete(deletedWorkout)
         self.deletedWorkout = nil
         undoSecondsRemaining = nil
     }

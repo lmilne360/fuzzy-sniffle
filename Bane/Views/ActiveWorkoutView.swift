@@ -28,84 +28,6 @@ struct SetFieldFocus: Hashable {
     let field: Field
 }
 
-/// Discarding incomplete sets (and exercises left empty by that) when a
-/// workout finishes.
-///
-/// Extracted from the view so the contract — every incomplete `SetEntry`
-/// (warm-ups included) is discarded, surviving sets renumber, and any
-/// exercise left with zero sets is removed too, same as the view's own
-/// `deleteSets(at:from:)` and `remove(_:)` — is unit-testable against
-/// SwiftData models. Both `complete(at:)` call sites (the interactive Finish
-/// button and the stale-session auto-end) share this so the prune step isn't
-/// duplicated.
-enum WorkoutFinish {
-    /// Discards every incomplete set in `workout`, then removes any exercise
-    /// left with zero sets, renumbering survivors and normalizing supersets
-    /// (an emptied exercise can leave its former partner as a lone member).
-    ///
-    /// Does nothing — and returns `false` — when `workout` has no completed
-    /// sets at all, since pruning would discard the entire workout. The
-    /// caller decides how to handle that (block with an alert, or discard the
-    /// workout outright).
-    @discardableResult
-    static func pruneIncompleteSets(in workout: Workout, context: ModelContext) -> Bool {
-        guard workout.exercises.contains(where: { $0.sets.contains(where: \.completed) }) else {
-            return false
-        }
-
-        for workoutExercise in workout.exercises {
-            let surviving = workoutExercise.sets.filter(\.completed)
-            for set in workoutExercise.sets where !set.completed {
-                context.delete(set)
-            }
-            // Reassign rather than rely on the deletion alone: `sets` is a
-            // live in-memory relationship array that won't drop a deleted
-            // entry until the context saves, and the renumbering below reads
-            // it back immediately.
-            workoutExercise.sets = surviving
-            // Compact remaining orders so future inserts stay contiguous.
-            for (index, set) in workoutExercise.orderedSets.enumerated() where set.order != index {
-                set.order = index
-            }
-        }
-
-        let surviving = workout.exercises.filter { !$0.sets.isEmpty }
-        guard surviving.count != workout.exercises.count else { return true }
-
-        for workoutExercise in workout.exercises where workoutExercise.sets.isEmpty {
-            context.delete(workoutExercise)
-        }
-        workout.exercises = surviving
-        for (index, remaining) in workout.orderedExercises.enumerated() where remaining.order != index {
-            remaining.order = index
-        }
-        // Emptying an exercise out of a superset pair may leave a lone member.
-        Supersets.normalize(workout)
-
-        return true
-    }
-}
-
-/// The "still working out?" staleness check for the active-workout session
-/// clock.
-///
-/// Extracted from the view so the rule is unit-testable without SwiftUI: a
-/// session left running for hours with no pause reads as forgotten, not
-/// genuinely ongoing — a paused session's owner has already shown they're
-/// tracking it, so it's excluded (ba-84b).
-enum StaleWorkoutCheck {
-    /// Sessions running longer than this without ever pausing prompt to confirm.
-    static let threshold: TimeInterval = 6 * 3600
-
-    /// `true` when `workout` has been running past ``threshold`` and has never
-    /// been paused.
-    static func isStale(_ workout: Workout, at now: Date) -> Bool {
-        guard let startedAt = workout.startedAt else { return false }
-        guard workout.pausedAt == nil, workout.pausedTotal == 0 else { return false }
-        return now.timeIntervalSince(startedAt) > threshold
-    }
-}
-
 /// The active workout-logging surface: the core loop of the app.
 ///
 /// Drives a single in-progress `Workout` — add exercises from the library, log
@@ -453,12 +375,18 @@ struct ActiveWorkoutView: View {
         }
     }
 
-    // MARK: - Session
+    // MARK: - Session & lifecycle
 
     /// Every edit to the in-progress workout goes through this — it keeps
     /// set/exercise ordering and superset grouping consistent.
     private var session: ActiveWorkoutSession {
         ActiveWorkoutSession(workout: workout, context: modelContext)
+    }
+
+    /// Pause, finish, stale-end and discard — the view only presents the
+    /// outcome (dismiss or alert).
+    private var lifecycle: WorkoutLifecycle {
+        .live(context: modelContext)
     }
 
     /// The user's most recently recorded body weight, or `nil` if none has been
@@ -467,66 +395,43 @@ struct ActiveWorkoutView: View {
         bodyMeasurements.first(where: { $0.weight != nil })?.weight
     }
 
-    /// Toggles the session pause/resume state, freezing (or restoring) both
-    /// the session clock and the rest timer at exactly the same instant.
+    /// Toggles pause/resume, freezing (or restoring) both the session clock
+    /// and the rest timer at exactly the same instant.
     private func togglePause() {
         let date = Date()
-        if workout.isPaused {
-            workout.resume(at: date)
-            restTimer.resume(at: date)
-        } else {
-            workout.pause(at: date)
-            restTimer.pause(at: date)
-        }
+        lifecycle.togglePause(workout, at: date)
         now = date
     }
 
     /// Surfaces the "still working out?" prompt once per session when the
     /// workout has run past ``StaleWorkoutCheck/threshold`` without a pause.
     private func checkStaleness() {
-        guard !hasCheckedStaleness, StaleWorkoutCheck.isStale(workout, at: now) else { return }
+        guard !hasCheckedStaleness, lifecycle.isStale(workout, at: now) else { return }
         hasCheckedStaleness = true
         isShowingStaleCheck = true
     }
 
-    /// Ends a stale session at its last logged set's timestamp (falling back
-    /// to when it started) rather than the moment the user happened to reopen
-    /// the app. No user is present to dismiss a blocking alert here, so a
-    /// session with nothing ever completed is discarded outright instead.
+    /// Ends a stale session at its last logged set (or discards it if nothing
+    /// was ever completed — no user is present to answer an alert).
     private func endStaleWorkout() {
-        complete(at: workout.lastLoggedSetTimestamp ?? workout.startedAt ?? .now, whenEmpty: discard)
-    }
-
-    /// Completes the session at `finishedAt`: prunes incomplete sets, stamps
-    /// the finish time, mirrors it to Apple Health (best-effort), and drops
-    /// its rest-timer controller. `whenEmpty` runs instead when nothing was
-    /// ever completed.
-    private func complete(at finishedAt: Date, whenEmpty: () -> Void) {
-        guard WorkoutFinish.pruneIncompleteSets(in: workout, context: modelContext) else {
-            whenEmpty()
-            return
-        }
-        workout.finishedAt = finishedAt
-        #if canImport(HealthKit)
-        let finished = workout
-        Task { await HealthKitService.shared.save(finished) }
-        #endif
-        RestTimerRegistry.shared.remove(workout.id)
+        lifecycle.endStale(workout)
         dismiss()
     }
 
-    /// Completes the session now — the ordinary "Finish" action. Blocks with
-    /// an alert if nothing was ever marked complete.
+    /// The ordinary "Finish" action. Blocks with an alert if nothing was ever
+    /// marked complete, rather than saving (or discarding) on the user's behalf.
     private func finish() {
-        complete(at: .now) { isShowingNothingCompletedAlert = true }
+        switch lifecycle.finish(workout) {
+        case .nothingCompleted:
+            isShowingNothingCompletedAlert = true
+        case .finished, .discarded:
+            dismiss()
+        }
     }
 
-    /// Abandons the session, deleting the workout and its cascade of children,
-    /// and drops its rest-timer controller from the registry.
+    /// Abandons the session, deleting the workout and stopping its rest.
     private func discard() {
-        RestTimerRegistry.shared.remove(workout.id)
-        restTimer.stop()
-        modelContext.delete(workout)
+        lifecycle.discard(workout)
         dismiss()
     }
 }

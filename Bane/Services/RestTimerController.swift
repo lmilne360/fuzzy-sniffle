@@ -221,8 +221,10 @@ final class RestTimerRegistry {
     }
 
     /// Drops the controller once its workout is finished or discarded, so it
-    /// doesn't leak for the remaining life of the process.
-    func remove(_ workoutID: UUID) {
+    /// doesn't leak for the remaining life of the process. Returns the
+    /// dropped controller (if any) so the caller can stop its rest.
+    @discardableResult
+    func remove(_ workoutID: UUID) -> RestTimerController? {
         controllers.removeValue(forKey: workoutID)
     }
 }

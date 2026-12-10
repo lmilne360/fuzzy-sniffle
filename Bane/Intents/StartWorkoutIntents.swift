@@ -19,8 +19,7 @@ struct StartEmptyWorkoutIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         let context = Persistence.shared.mainContext
-        let workout = Workout(startedAt: .now)
-        context.insert(workout)
+        let workout = WorkoutLifecycle.live(context: context).startEmpty()
         try context.save()
 
         WorkoutSessionCoordinator.shared.open(workout)
@@ -62,8 +61,7 @@ struct StartRoutineIntent: AppIntent {
             throw StartRoutineError.routineNotFound
         }
 
-        let workout = Workout.fromProgressive(routine: model, in: context)
-        context.insert(workout)
+        let workout = WorkoutLifecycle.live(context: context).start(from: model)
         try context.save()
 
         WorkoutSessionCoordinator.shared.open(workout)
